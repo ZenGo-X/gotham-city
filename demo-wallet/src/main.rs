@@ -14,6 +14,12 @@ pub struct Cli {
     #[arg(short, long, help = "Settings file", default_value = "settings.toml")]
     pub settings: String,
 
+    #[arg(short, long, help = "Wallet file", default_value = "wallet.json")]
+    pub wallet_file: String,
+
+    #[arg(short, long, help = "Gotham server url", default_value = "http://127.0.0.1:8000")]
+    pub gotham_server_url: String,
+
     #[command(subcommand)]
     pub commands: TopLevelSubCommands,
 }
@@ -64,11 +70,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .expect("Unable to load settings file");
 
     if settings.gotham_server_url.is_none() {
-        settings.gotham_server_url = Option::from("http://127.0.0.1:8000".to_string())
+        settings.gotham_server_url = Some(cli.gotham_server_url.clone())
     }
 
     if settings.wallet_file.is_none() {
-        settings.wallet_file = Option::from("wallet.json".to_string());
+        settings.wallet_file = Some(cli.wallet_file.clone());
     }
 
     match &cli.commands {

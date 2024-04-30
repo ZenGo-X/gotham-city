@@ -1,4 +1,4 @@
-use crate::ethereum::{create_new_wallet, get_balance, send_transaction, transfer_erc20, GothamSigner, GothamWallet, TransactionDetails, TransferDetails, rotate_wallet_key, show_wallet_address};
+use crate::ethereum::{create_new_wallet, get_balance, send_transaction, transfer_erc20, GothamSigner, GothamWallet, TransactionDetails, TransferDetails, rotate_wallet_key, create_new_address};
 use crate::Settings;
 use clap::{Args, Subcommand};
 use ethers::prelude::{Address, LocalWallet, Signer};
@@ -7,13 +7,13 @@ use client_lib as GothamClient;
 
 #[derive(Args)]
 pub struct EvmArgs {
-    #[arg(
-        long,
-        default_value_t = false,
-        action,
-        help = "Disable MPC Gotham wallet, use a wallet instantiated with a locally stored private key"
-    )]
-    pub no_mpc: bool,
+    // #[arg(
+    //     long,
+    //     default_value_t = false,
+    //     action,
+    //     help = "Disable MPC Gotham wallet, use a wallet instantiated with a locally stored private key"
+    // )]
+    // pub no_mpc: bool,
 
     #[command(subcommand)]
     pub commands: EvmSubCommands,
@@ -22,10 +22,10 @@ pub struct EvmArgs {
 #[derive(Subcommand)]
 pub enum EvmSubCommands {
     /// Create new MPC EVM wallet
-    New(NewEvmWalletArgs),
+    NewWallet(NewEvmWalletArgs),
 
-    /// Show wallet address
-    Address(AddressEvmWalletArgs),
+    /// Create new EVM address
+    NewAddress(NewEvmAddressArgs),
 
     /// Rotate MPC EVM wallet key, creates a new key and makes the old key invalid
     Rotate(RotateEvmWalletArgs),
@@ -47,15 +47,18 @@ pub struct NewEvmWalletArgs {
 
     #[arg(short, long, help = "Output filepath", default_value = "wallet.json")]
     pub output: String,
+}
 
+#[derive(Args)]
+pub struct NewEvmAddressArgs {
     #[arg(
-        long,
-        use_value_delimiter = true,
-        value_delimiter = ' ',
-        num_args = 2..,
-        help = "Hierarchical Deterministic path"
+    long,
+    use_value_delimiter = true,
+    value_delimiter = ' ',
+    num_args = 2..,
+    help = "Hierarchical Deterministic path"
     )]
-    pub hd_path: Vec<u32>,
+    pub hd: Vec<u32>,
 }
 
 #[derive(Args)]
@@ -63,10 +66,6 @@ pub struct RotateEvmWalletArgs {
 
 }
 
-#[derive(Args)]
-pub struct AddressEvmWalletArgs {
-
-}
 
 #[derive(Args)]
 pub struct SendEvmWalletArgs {
@@ -93,6 +92,15 @@ pub struct SendEvmWalletArgs {
         help = "Sequentially incrementing counter to indicates transaction number"
     )]
     pub nonce: Option<u128>,
+
+    #[arg(
+    long,
+    use_value_delimiter = true,
+    value_delimiter = ' ',
+    num_args = 2..,
+    help = "Hierarchical Deterministic path"
+    )]
+    pub hd: Vec<u32>,
 }
 
 #[derive(Args)]
@@ -137,6 +145,15 @@ pub struct TransferEvmWalletArgs {
         help = "Sequentially incrementing counter to indicates transaction number"
     )]
     pub nonce: Option<u128>,
+
+    #[arg(
+    long,
+    use_value_delimiter = true,
+    value_delimiter = ' ',
+    num_args = 2..,
+    help = "Hierarchical Deterministic path"
+    )]
+    pub hd: Vec<u32>,
 }
 
 pub async fn evm_commands(
@@ -144,20 +161,22 @@ pub async fn evm_commands(
     top_args: &EvmArgs,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match &top_args.commands {
-        EvmSubCommands::Address(args) => {
-            show_wallet_address(settings.wallet_file
-                .expect("Missing 'wallet_file' in settings.toml"));
+        EvmSubCommands::NewAddress(args) => {
+            create_new_address(settings
+                .wallet_file
+                .expect("Missing 'wallet_file' in settings.toml"),
+            args.hd.clone())
         }
-        EvmSubCommands::New(args) => {
+        EvmSubCommands::NewWallet(args) => {
             create_new_wallet(
                 args.output.clone(),
                 settings
                     .gotham_server_url
                     .expect("Missing 'gotham_server_url' in settings.toml"),
-                args.hd_path.clone(),
                 args.chain_id,
             );
         }
+
         EvmSubCommands::Rotate(args) => {
             rotate_wallet_key(
                 settings
@@ -177,48 +196,51 @@ pub async fn evm_commands(
                 nonce: args.nonce.clone(),
             };
 
-            if top_args.no_mpc {
-                let wallet = settings
-                    .private_key
-                    .expect("Missing 'private_key' in settings.toml")
-                    .parse::<LocalWallet>()?;
+            // if top_args.no_mpc {
+            //     let wallet = settings
+            //         .private_key
+            //         .expect("Missing 'private_key' in settings.toml")
+            //         .parse::<LocalWallet>()?;
+            //
+            //     send_transaction(
+            //         settings
+            //             .rpc_url
+            //             .expect("Missing 'rpc_url' in settings.toml"),
+            //         settings
+            //             .chain_id
+            //             .expect("Missing 'chain_id' in settings.toml"),
+            //         wallet,
+            //         details,
+            //     )
+            //     .await?;
+            // } else {
 
-                send_transaction(
-                    settings
-                        .rpc_url
-                        .expect("Missing 'rpc_url' in settings.toml"),
-                    settings
-                        .chain_id
-                        .expect("Missing 'chain_id' in settings.toml"),
-                    wallet,
-                    details,
-                )
-                .await?;
-            } else {
-                let signer = GothamSigner {
-                    gotham_client_shim: GothamClient::ClientShim::new(
-                        settings
-                            .gotham_server_url
-                            .expect("Missing 'gotham_server_url' in settings.toml"),
-                        None,
-                    ),
-                    wallet: GothamWallet::load(
-                        settings
-                            .wallet_file
-                            .expect("Missing 'wallet_file' in settings.toml"),
-                    ),
-                };
+            // }
 
-                send_transaction(
+            let signer = GothamSigner {
+                gotham_client_shim: GothamClient::ClientShim::new(
                     settings
-                        .rpc_url
-                        .expect("Missing 'rpc_url' in settings.toml"),
-                    signer.chain_id(),
-                    signer,
-                    details,
-                )
+                        .gotham_server_url
+                        .expect("Missing 'gotham_server_url' in settings.toml"),
+                    None,
+                ),
+                wallet: GothamWallet::load(
+                    &settings
+                        .wallet_file
+                        .expect("Missing 'wallet_file' in settings.toml"),
+                ),
+                hd: args.hd.clone()
+            };
+
+            send_transaction(
+                settings
+                    .rpc_url
+                    .expect("Missing 'rpc_url' in settings.toml"),
+                signer.chain_id(),
+                signer,
+                details,
+            )
                 .await?;
-            }
         }
         EvmSubCommands::Transfer(args) => {
             let details = TransferDetails {
@@ -230,76 +252,81 @@ pub async fn evm_commands(
                 nonce: args.nonce.clone(),
             };
 
-            if top_args.no_mpc == true {
-                let wallet = settings
-                    .private_key
-                    .expect("Missing 'private_key' in settings.toml")
-                    .parse::<LocalWallet>()?;
+            // if top_args.no_mpc == true {
+            //     let wallet = settings
+            //         .private_key
+            //         .expect("Missing 'private_key' in settings.toml")
+            //         .parse::<LocalWallet>()?;
+            //
+            //     transfer_erc20(
+            //         settings
+            //             .rpc_url
+            //             .expect("Missing 'rpc_url' in settings.toml"),
+            //         settings
+            //             .chain_id
+            //             .expect("Missing 'chain_id' in settings.toml"),
+            //         wallet,
+            //         details,
+            //     )
+            //     .await?;
+            // } else {
+            //
+            // }
 
-                transfer_erc20(
+            let signer = GothamSigner {
+                gotham_client_shim: GothamClient::ClientShim::new(
                     settings
-                        .rpc_url
-                        .expect("Missing 'rpc_url' in settings.toml"),
-                    settings
-                        .chain_id
-                        .expect("Missing 'chain_id' in settings.toml"),
-                    wallet,
-                    details,
-                )
-                .await?;
-            } else {
-                let signer = GothamSigner {
-                    gotham_client_shim: GothamClient::ClientShim::new(
-                        settings
-                            .gotham_server_url
-                            .expect("Missing 'gotham_server_url' in settings.toml"),
-                        None,
-                    ),
-                    wallet: GothamWallet::load(
-                        settings
-                            .wallet_file
-                            .expect("Missing 'wallet_file' in settings.toml"),
-                    ),
-                };
-
-                transfer_erc20(
-                    settings
-                        .rpc_url
-                        .expect("Missing 'rpc_url' in settings.toml"),
-                    signer.chain_id(),
-                    signer,
-                    details,
-                )
-                .await?;
-            }
-        }
-        EvmSubCommands::Balance(args) => {
-            let mut address = Address::zero();
-            if top_args.no_mpc == true {
-                address = settings
-                    .private_key
-                    .clone()
-                    .expect("Missing 'private_key' in settings.toml")
-                    .parse::<LocalWallet>()?
-                    .address();
-            } else {
-                address = GothamWallet::load(
-                    settings
+                        .gotham_server_url
+                        .expect("Missing 'gotham_server_url' in settings.toml"),
+                    None,
+                ),
+                wallet: GothamWallet::load(
+                    &settings
                         .wallet_file
                         .expect("Missing 'wallet_file' in settings.toml"),
-                )
-                .address;
-            }
+                ),
+                hd: args.hd.clone()
+            };
+
+            transfer_erc20(
+                settings
+                    .rpc_url
+                    .expect("Missing 'rpc_url' in settings.toml"),
+                signer.chain_id(),
+                signer,
+                details,
+            )
+                .await?;
+        }
+        EvmSubCommands::Balance(args) => {
+            // let mut address = Address::zero();
+            // if top_args.no_mpc == true {
+            //     address = settings
+            //         .private_key
+            //         .clone()
+            //         .expect("Missing 'private_key' in settings.toml")
+            //         .parse::<LocalWallet>()?
+            //         .address();
+            // } else {
+
+            // }
+
+            let wallet = GothamWallet::load(
+                &settings
+                    .wallet_file
+                    .expect("Missing 'wallet_file' in settings.toml"),
+            );
 
             get_balance(
                 settings
                     .rpc_url
                     .expect("Missing 'rpc_url' in settings.toml"),
-                address,
+                wallet.addresses.values().cloned().collect(),
                 args.tokens.clone(),
             )
             .await?;
         }
+
 
     }
 

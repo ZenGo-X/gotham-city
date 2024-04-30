@@ -1,8 +1,10 @@
+use std::collections::HashMap;
 use std::error::Error;
 use std::fs::File;
 use std::path::Path;
 
 use std::sync::Arc;
+use ethers::core::k256::elliptic_curve::weierstrass::add;
 
 use client_lib as GothamClient;
 use GothamClient::ecdsa::PrivateShare;
@@ -23,28 +25,28 @@ pub struct GothamWallet {
     /// gotham client's private share
     pub private_share: PrivateShare,
 
-    /// Hierarchical-Deterministic derivation path of child keys
-    pub hd_path: Vec<u32>,
+    // /// Hierarchical-Deterministic derivation path of child keys
+    // pub hd_path: Vec<u32>,
 
     /// wallet's chain id (for EIP-155)
     pub chain_id: u64,
 
-    /// wallet's address
-    pub address: Address,
+
+    // /// wallet's address
+    // pub address: Address,
+
+    pub addresses: HashMap<String, Address>,
 }
 
 impl GothamWallet {
-    pub fn new<C: GothamClient::Client>(
-        gotham_client_shim: &GothamClient::ClientShim<C>,
-        hd_path: Vec<u32>,
-        chain_id: u64,
-    ) -> Self {
-        let master_share = GothamClient::ecdsa::get_master_key(gotham_client_shim);
+    pub fn new_address(
+        &mut self,
+        hd: Vec<u32>,
+    ) -> Address {
+        let hd_string = get_hd_as_string(&hd);
 
-        let derivation_path: Vec<BigInt> = hd_path.clone().into_iter().map(BigInt::from).collect();
-
-        let child_master_key = master_share
-            .master_key
+        let derivation_path: Vec<BigInt> = hd.into_iter().map(BigInt::from).collect();
+        let child_master_key = self.private_share.master_key
             .get_child(derivation_path);
 
         let pk = child_master_key.public.q.get_element();
@@ -59,18 +61,29 @@ impl GothamWallet {
 
         let address = Address::from_slice(&hash[12..]);
 
+        self.addresses.insert(hd_string, address);
+
+        address
+    }
+
+
+    pub fn new_wallet<C: GothamClient::Client>(
+        gotham_client_shim: &GothamClient::ClientShim<C>,
+        chain_id: u64,
+    ) -> Self {
+        let master_share = GothamClient::ecdsa::get_master_key(gotham_client_shim);
+
         GothamWallet {
             private_share: master_share,
-            hd_path,
             chain_id,
-            address,
+            addresses: HashMap::new(),
         }
     }
 
     pub fn rotate<C: GothamClient::Client>(
-        mut self,
+        &mut self,
         gotham_client_shim: &GothamClient::ClientShim<C>,
-    ) -> Self {
+    ) -> () {
         let new_master_share = GothamClient::ecdsa::rotate_master_key(
             gotham_client_shim,
             &self.private_share.master_key,
@@ -78,15 +91,14 @@ impl GothamWallet {
 
         self.private_share = new_master_share;
 
-        self
     }
 
-    pub fn save<P: AsRef<Path>>(&self, path: P) -> () {
+    pub fn save<P: AsRef<Path>>(&self, path: &P) -> () {
         let file = File::create(path).expect("Error while creating file");
         serde_json::to_writer_pretty(&file, &self).expect("Error while serializing wallet")
     }
 
-    pub fn load<P: AsRef<Path>>(path: P) -> GothamWallet {
+    pub fn load<P: AsRef<Path>>(path: &P) -> GothamWallet {
         let file = File::open(path).expect("Error while opening file");
         serde_json::from_reader(&file).expect("Error while deserializing wallet")
     }
@@ -98,7 +110,12 @@ pub struct GothamSigner<C: GothamClient::Client> {
 
     /// gotham ethereum wallet
     pub wallet: GothamWallet,
+
+    /// HD path
+    pub hd: Vec<u32>,
 }
+
+
 
 // https://betterprogramming.pub/a-simple-guide-to-using-thiserror-crate-in-rust-eee6e442409b
 #[derive(thiserror::Error, Debug)]
@@ -115,10 +132,14 @@ impl<C: GothamClient::Client> std::fmt::Debug for GothamSigner<C> {
 }
 
 impl<'w, C: GothamClient::Client> GothamSigner<C> {
+
+
+
     pub fn sign_hash(&self, hash: H256) -> Result<Signature, GothamSignerError> {
         let message: BigInt = BigInt::from(hash.as_ref());
 
-        let derivation_path: Vec<BigInt> = self.wallet.hd_path.clone().into_iter().map(BigInt::from).collect();
+        // let address = self.wallet.addresses.get(&get_hd_as_string(&self.hd)).unwrap();
+        let derivation_path: Vec<BigInt> = self.hd.clone().into_iter().map(BigInt::from).collect();
 
         let child_master_key = self
             .wallet
@@ -202,7 +223,10 @@ impl<'w, C: GothamClient::Client + Sync + Send> Signer for GothamSigner<C> {
     }
 
     fn address(&self) -> Address {
-        self.wallet.address
+        let hd_str = get_hd_as_string(&self.hd);
+        self.wallet.addresses.get(&hd_str)
+            .expect(&format!("First create an address for HD path '{}'", hd_str))
+            .clone()
     }
 
     fn chain_id(&self) -> u64 {
@@ -329,42 +353,58 @@ pub async fn send_transaction<S: Signer + 'static>(
 
 pub async fn get_balance(
     rpc_url: String,
-    address: Address,
+    addresses: Vec<Address>,
     contracts: Option<Vec<String>>,
 ) -> Result<(), Box<dyn Error>> {
     let provider = Arc::new(Provider::<Http>::try_from(rpc_url)?);
 
-    let balance = provider.get_balance(address, None).await?;
-    println!("[Native Token] = {}", format_units(balance, "ether")?);
+    for address in addresses {
+        println!("Address: {:?}", address);
 
-    if let Some(contract_addresses) = contracts {
-        for contract_address in contract_addresses.iter() {
-            let contract =
-                ERC20Contract::new(contract_address.parse::<Address>()?, Arc::clone(&provider));
+        let balance = provider.get_balance(address, None).await?;
+        println!("[Native Token] = {}", format_units(balance, "ether")?);
 
-            let name = contract.name().call().await?;
+        if let Some(contract_addresses) = contracts.clone() {
+            for contract_address in contract_addresses.iter() {
+                let contract =
+                    ERC20Contract::new(contract_address.parse::<Address>()?, Arc::clone(&provider));
 
-            let balance = contract.balance_of(address).call().await?;
-            println!("[{}] = {}", name, format_units(balance, "ether")?);
+                let name = contract.name().call().await?;
+
+                let balance = contract.balance_of(address).call().await?;
+                println!("[{}] = {}", name, format_units(balance, "ether")?);
+            }
         }
+
+        println!();
     }
+
+
     Ok(())
 }
 
-pub fn create_new_wallet(file_path: String, server_url: String, hd_path: Vec<u32>, chain_id: u64) {
-    let client = GothamClient::ClientShim::new(server_url.clone(), None);
-    let wallet = GothamWallet::new(&client, hd_path.clone(), chain_id);
-    wallet.save(file_path);
+pub fn create_new_address(file_path: String, hd_path: Vec<u32>) {
+    let mut wallet = GothamWallet::load(&file_path);
+    let address = wallet.new_address(hd_path);
+    wallet.save(&file_path);
+    println!("Address created: {:?}", address);
 }
-
-pub fn show_wallet_address(file_path: String) {
-    let wallet = GothamWallet::load(file_path);
-    println!("{:?}", wallet.address);
+pub fn create_new_wallet(file_path: String, server_url: String, chain_id: u64) {
+    let client = GothamClient::ClientShim::new(server_url.clone(), None);
+    let wallet = GothamWallet::new_wallet(&client, chain_id);
+    wallet.save(&file_path);
 }
 
 pub fn rotate_wallet_key(file_path: String, server_url: String) {
     let client = GothamClient::ClientShim::new(server_url.clone(), None);
-    let old_wallet = GothamWallet::load(file_path.clone());
-    let wallet = old_wallet.rotate(&client);
-    wallet.save(file_path);
+    let mut wallet = GothamWallet::load(&file_path);
+    wallet.rotate(&client);
+    wallet.save(&file_path);
+}
+
+pub fn get_hd_as_string(hd: &Vec<u32>) -> String {
+    hd.iter()
+        .map(|&num| num.to_string())
+        .collect::<Vec<String>>()
+        .join(" ")
 }
