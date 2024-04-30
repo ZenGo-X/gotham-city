@@ -6,10 +6,10 @@ use std::string::String;
 
 use two_party_ecdsa::typetags::Value;
 
-use gotham_engine::keygen::KeyGen;
-use gotham_engine::sign::Sign;
-use gotham_engine::traits::*;
-use gotham_engine::types::*;
+use gotham_engine::server::keygen::KeyGen;
+use gotham_engine::server::sign::Sign;
+use gotham_engine::server::traits::*;
+use gotham_engine::server::types::*;
 
 pub struct PublicGotham {
     rocksdb_client: rocksdb::DB,
@@ -18,7 +18,7 @@ pub struct Authorizer {}
 
 
 impl PublicGotham {
-    pub fn new(settings: HashMap<String, String>) -> Self {
+    pub fn new(settings: &HashMap<String, String>) -> Self {
         let db_name = settings.get("db_name").unwrap_or(&"db".to_string()).clone();
         if !db_name.chars().all(|e| char::is_ascii_alphanumeric(&e)) {
             panic!("DB name is illegal, may only contain alphanumeric characters");

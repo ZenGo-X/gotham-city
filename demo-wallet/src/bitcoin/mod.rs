@@ -27,16 +27,17 @@ use two_party_ecdsa::kms::ecdsa::two_party::MasterKey2;
 use two_party_ecdsa::kms::ecdsa::two_party::*;
 use uuid::Uuid;
 
-use client_lib::ecdsa;
-use client_lib::ecdsa::types::PrivateShare;
-use client_lib::Client;
-use client_lib::ClientShim;
+
 use itertools::Itertools;
 use log::debug;
 use std::collections::HashMap;
 
 use std::process::exit;
 use std::str::FromStr;
+use gotham_engine::client::{client_shim, PrivateShare};
+use gotham_engine::client::client_shim::ClientShim;
+use gotham_engine::client::keygen::get_master_key;
+use gotham_engine::client::sign::sign;
 use two_party_ecdsa::curv::arithmetic::traits::Converter;
 use two_party_ecdsa::kms::ecdsa::two_party::party2::Party2SignMessage;
 
@@ -121,9 +122,9 @@ pub struct BitcoinWallet {
 }
 
 impl BitcoinWallet {
-    pub fn new<C: Client>(client_shim: &ClientShim<C>, net: &str) -> BitcoinWallet {
+    pub fn new<C: client_shim::Client>(client_shim: &ClientShim<C>, net: &str) -> BitcoinWallet {
         let id = Uuid::new_v4().to_string();
-        let private_share = ecdsa::get_master_key(client_shim);
+        let private_share = get_master_key(client_shim);
         let last_derived_pos = 0;
         let addresses_derivation_map = HashMap::new();
 
@@ -261,7 +262,7 @@ impl BitcoinWallet {
         wallet
     }
 
-    pub fn send<C: Client>(
+    pub fn send<C: client_shim::Client>(
         &mut self,
         to_address: &String,
         amount_btc: f32,
@@ -342,7 +343,7 @@ impl BitcoinWallet {
                 SigHashType::All,
             );
 
-            let signature = ecdsa::sign(
+            let signature = sign(
                 client_shim,
                 BigInt::from(&sig_hash[..]),
                 mk,

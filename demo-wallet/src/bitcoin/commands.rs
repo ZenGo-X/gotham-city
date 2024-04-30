@@ -6,6 +6,7 @@ use clap::{Args, Subcommand};
 use electrumx_client::electrumx_client::ElectrumxClient;
 
 use std::time::Instant;
+use gotham_engine::client::client_shim::ClientShim;
 
 #[derive(Args)]
 pub struct BitcoinArgs {
@@ -108,7 +109,7 @@ pub async fn bitcoin_commands(
 ) -> Result<(), Box<dyn std::error::Error>> {
     match &top_args.commands {
         BitcoinSubCommands::CreateWallet(create_wallet) => {
-            let client_shim = client_lib::ClientShim::new(
+            let client_shim = ClientShim::new(
                 settings
                     .gotham_server_url
                     .expect("Missing 'gotham_server_url' in settings.toml"),
@@ -237,7 +238,7 @@ pub async fn bitcoin_commands(
 
             let mut wallet = load_wallet_from_file(&settings);
 
-            let client_shim = client_lib::ClientShim::new(
+            let client_shim = ClientShim::new(
                 settings
                     .gotham_server_url
                     .expect("Missing 'gotham_server_url' in settings.toml"),

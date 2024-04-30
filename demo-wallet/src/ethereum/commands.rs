@@ -2,8 +2,8 @@ use crate::ethereum::{create_new_wallet, get_balance, send_transaction, transfer
 use crate::Settings;
 use clap::{Args, Subcommand};
 use ethers::prelude::{Address, LocalWallet, Signer};
+use gotham_engine::client::client_shim::ClientShim;
 
-use client_lib as GothamClient;
 
 #[derive(Args)]
 pub struct EvmArgs {
@@ -218,7 +218,7 @@ pub async fn evm_commands(
             // }
 
             let signer = GothamSigner {
-                gotham_client_shim: GothamClient::ClientShim::new(
+                gotham_client_shim: ClientShim::new(
                     settings
                         .gotham_server_url
                         .expect("Missing 'gotham_server_url' in settings.toml"),
@@ -274,7 +274,7 @@ pub async fn evm_commands(
             // }
 
             let signer = GothamSigner {
-                gotham_client_shim: GothamClient::ClientShim::new(
+                gotham_client_shim: ClientShim::new(
                     settings
                         .gotham_server_url
                         .expect("Missing 'gotham_server_url' in settings.toml"),

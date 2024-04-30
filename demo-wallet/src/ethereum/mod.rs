@@ -6,17 +6,22 @@ use std::path::Path;
 use std::sync::Arc;
 use ethers::core::k256::elliptic_curve::weierstrass::add;
 
-use client_lib as GothamClient;
-use GothamClient::ecdsa::PrivateShare;
-use GothamClient::{BigInt, Converter, ECPoint};
+
 
 use ethers::prelude::transaction::eip2718::TypedTransaction;
 use ethers::prelude::transaction::eip712::Eip712;
 use ethers::prelude::*;
 use ethers::signers::Signer;
 use ethers::utils::{format_units, keccak256, parse_units};
+use gotham_engine::client::client_shim::ClientShim;
+use gotham_engine::client::keygen::get_master_key;
+use gotham_engine::client::{client_shim, PrivateShare};
+use gotham_engine::client::rotate::rotate_master_key;
+use gotham_engine::client::sign::sign;
 
 use serde::{Deserialize, Serialize};
+use two_party_ecdsa::{BigInt, ECPoint};
+use two_party_ecdsa::party_one::Converter;
 
 pub mod commands;
 
@@ -67,11 +72,11 @@ impl GothamWallet {
     }
 
 
-    pub fn new_wallet<C: GothamClient::Client>(
-        gotham_client_shim: &GothamClient::ClientShim<C>,
+    pub fn new_wallet<C: client_shim::Client>(
+        gotham_client_shim: &ClientShim<C>,
         chain_id: u64,
     ) -> Self {
-        let master_share = GothamClient::ecdsa::get_master_key(gotham_client_shim);
+        let master_share = get_master_key(gotham_client_shim);
 
         GothamWallet {
             private_share: master_share,
@@ -80,11 +85,11 @@ impl GothamWallet {
         }
     }
 
-    pub fn rotate<C: GothamClient::Client>(
+    pub fn rotate<C: client_shim::Client>(
         &mut self,
-        gotham_client_shim: &GothamClient::ClientShim<C>,
+        gotham_client_shim: &ClientShim<C>,
     ) -> () {
-        let new_master_share = GothamClient::ecdsa::rotate_master_key(
+        let new_master_share = rotate_master_key(
             gotham_client_shim,
             &self.private_share.master_key,
             &self.private_share.id);
@@ -104,9 +109,9 @@ impl GothamWallet {
     }
 }
 
-pub struct GothamSigner<C: GothamClient::Client> {
+pub struct GothamSigner<C: client_shim::Client> {
     /// gotham client wrapper
-    pub gotham_client_shim: GothamClient::ClientShim<C>,
+    pub gotham_client_shim: ClientShim<C>,
 
     /// gotham ethereum wallet
     pub wallet: GothamWallet,
@@ -125,13 +130,13 @@ pub enum GothamSignerError {
     Eip712Error(String),
 }
 
-impl<C: GothamClient::Client> std::fmt::Debug for GothamSigner<C> {
+impl<C: client_shim::Client> std::fmt::Debug for GothamSigner<C> {
     fn fmt(&self, _f: &mut std::fmt::Formatter) -> std::fmt::Result {
         todo!()
     }
 }
 
-impl<'w, C: GothamClient::Client> GothamSigner<C> {
+impl<'w, C: client_shim::Client> GothamSigner<C> {
 
 
 
@@ -147,7 +152,7 @@ impl<'w, C: GothamClient::Client> GothamSigner<C> {
             .master_key
             .get_child(derivation_path.clone());
 
-        let signature = GothamClient::ecdsa::sign(
+        let signature = sign(
             &self.gotham_client_shim,
             message,
             &child_master_key,
@@ -174,7 +179,7 @@ impl<'w, C: GothamClient::Client> GothamSigner<C> {
 }
 
 #[async_trait::async_trait]
-impl<'w, C: GothamClient::Client + Sync + Send> Signer for GothamSigner<C> {
+impl<'w, C: client_shim::Client + Sync + Send> Signer for GothamSigner<C> {
     type Error = GothamSignerError;
 
     async fn sign_message<S: Send + Sync + AsRef<[u8]>>(
@@ -390,13 +395,13 @@ pub fn create_new_address(file_path: String, hd_path: Vec<u32>) {
     println!("Address created: {:?}", address);
 }
 pub fn create_new_wallet(file_path: String, server_url: String, chain_id: u64) {
-    let client = GothamClient::ClientShim::new(server_url.clone(), None);
+    let client = ClientShim::new(server_url.clone(), None);
     let wallet = GothamWallet::new_wallet(&client, chain_id);
     wallet.save(&file_path);
 }
 
 pub fn rotate_wallet_key(file_path: String, server_url: String) {
-    let client = GothamClient::ClientShim::new(server_url.clone(), None);
+    let client = ClientShim::new(server_url.clone(), None);
     let mut wallet = GothamWallet::load(&file_path);
     wallet.rotate(&client);
     wallet.save(&file_path);

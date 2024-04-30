@@ -28,7 +28,8 @@ log.workspace = true
 hex.workspace = true
 
 # Client
-gotham-client.workspace = true
+gotham-engine.workspace = true
+
 
 
 [dev-dependencies]

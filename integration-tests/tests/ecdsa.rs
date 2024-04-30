@@ -1,4 +1,3 @@
-use client_lib::{ecdsa, ClientShim};
 use rand::rngs::mock::StepRng;
 use rand::{Rng, thread_rng};
 use rocket::http::Header;
@@ -7,12 +6,16 @@ use rocket::{Config, Ignite, Rocket};
 use secp256k1::{ecdsa::Signature, Message, SECP256K1};
 use server_lib::server;
 use std::collections::HashMap;
+use gotham_engine::client::client_shim::ClientShim;
+use gotham_engine::client::keygen::get_master_key;
+use gotham_engine::client::{client_shim, PrivateShare};
+use gotham_engine::client::rotate::rotate_master_key;
+use gotham_engine::client::sign::sign;
 use two_party_ecdsa::curv::arithmetic::big_gmp::BigInt;
 use two_party_ecdsa::curv::arithmetic::traits::Converter;
 use two_party_ecdsa::curv::elliptic::curves::traits::ECPoint;
 use two_party_ecdsa::curv::PK;
 use two_party_ecdsa::kms::ecdsa::two_party::MasterKey2;
-use client_lib::ecdsa::PrivateShare;
 
 #[test]
 fn test_ecdsa_keygen() {
@@ -21,13 +24,13 @@ fn test_ecdsa_keygen() {
         ("db_name".into(), "IntegrationTestKeygen".into()),
     ]);
 
-    let rocket = server::get_server(settings);
+    let rocket = server::get_server(&settings);
     let client = RocketClient::new(rocket);
 
     let client_shim =
         ClientShim::new_with_client("http://localhost:8009".to_string(), None, client);
     for _ in 0..10 {
-        let ps: PrivateShare = ecdsa::get_master_key(&client_shim);
+        let ps: PrivateShare = get_master_key(&client_shim);
         let _ = ps.master_key.public.q.get_element();
     }
 }
@@ -41,14 +44,14 @@ fn integration_test_ecdsa_keygen_sign_rotate() {
     ]);
 
 
-    let rocket = server::get_server(settings);
+    let rocket = server::get_server(&settings);
     let client = RocketClient::new(rocket);
 
     let client_shim =
         ClientShim::new_with_client("http://localhost:8008".to_string(), None, client);
 
 
-    let mut private_share: ecdsa::PrivateShare = ecdsa::get_master_key(&client_shim);
+    let mut private_share: PrivateShare = get_master_key(&client_shim);
 
     let mut derivation_path = Vec::new();
 
@@ -64,7 +67,7 @@ fn integration_test_ecdsa_keygen_sign_rotate() {
                         &public_key,
                         derivation_path.clone());
 
-        private_share = ecdsa::rotate_master_key(&client_shim, &private_share.master_key, private_share.id.as_str());
+        private_share = rotate_master_key(&client_shim, &private_share.master_key, private_share.id.as_str());
     }
 }
 
@@ -79,7 +82,7 @@ fn sign_and_verify(client_shim: &ClientShim<RocketClient>,
 
     println!("Message: {}", msg);
 
-    let signature = ecdsa::sign(
+    let signature = sign(
         &client_shim,
         msg,
         &child_master_key,
@@ -114,7 +117,7 @@ impl RocketClient {
     }
 }
 
-impl client_lib::Client for RocketClient {
+impl client_shim::Client for RocketClient {
     fn post<V: DeserializeOwned, T: Serialize>(
         &self,
         _: &str,
