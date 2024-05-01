@@ -6,6 +6,7 @@ use rocket::{Config, Ignite, Rocket};
 use secp256k1::{ecdsa::Signature, Message, SECP256K1};
 use server_lib::server;
 use std::collections::HashMap;
+use std::env;
 use gotham_engine::client::client_shim::ClientShim;
 use gotham_engine::client::keygen::get_master_key;
 use gotham_engine::client::{client_shim, PrivateShare};
@@ -18,11 +19,13 @@ use two_party_ecdsa::curv::PK;
 use two_party_ecdsa::kms::ecdsa::two_party::MasterKey2;
 
 #[test]
-fn test_ecdsa_keygen() {
+fn integration_test_ecdsa_keygen() {
     let settings = HashMap::<String, String>::from([
         ("db".into(), "local".into()),
         ("db_name".into(), "IntegrationTestKeygen".into()),
     ]);
+
+    env::set_var("ELASTICACHE_URL", "127.0.0.1");
 
     let rocket = server::get_server(&settings);
     let client = RocketClient::new(rocket);
@@ -43,6 +46,7 @@ fn integration_test_ecdsa_keygen_sign_rotate() {
         ("db_name".into(), "IntegrationTestKeygenSignRotate".into()),
     ]);
 
+    env::set_var("ELASTICACHE_URL", "127.0.0.1");
 
     let rocket = server::get_server(&settings);
     let client = RocketClient::new(rocket);
