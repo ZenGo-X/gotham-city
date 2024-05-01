@@ -22,7 +22,7 @@ use two_party_ecdsa::kms::ecdsa::two_party::{MasterKey1, MasterKey2};
 use two_party_ecdsa::party_one::{Converter, Party1PDLFirstMessage, Party1PDLSecondMessage, Party1SignatureRecid};
 use two_party_ecdsa::BigInt;
 use two_party_ecdsa::curv::cryptographic_primitives::twoparty::coin_flip_optimal_rounds;
-use two_party_ecdsa::kms::rotation::two_party::party1::{Rotation1, RotationParty1Message1, RotationParty1Message2};
+use two_party_ecdsa::kms::rotation::two_party::party1::{Rotation1, RotationParty1Message1, RotationParty1ValidMessage1};
 use two_party_ecdsa::kms::rotation::two_party::party2::Rotation2;
 use uuid::Uuid;
 use server_lib::public_gotham::PublicGotham;
@@ -191,7 +191,7 @@ fn rotate(
 
     let mut coin_flip_party1_first_message: coin_flip_optimal_rounds::Party1FirstMessage;
     let mut coin_flip_party2_first_message: coin_flip_optimal_rounds::Party2FirstMessage;
-    let mut rotation_party1_second_message: RotationParty1Message2;
+    let mut rotation_party1_valid_first_message: RotationParty1ValidMessage1;
 
     // let mut rotate_commit_message: RotateCommitMessage1;
     // let mut rotation1: Rotation;
@@ -226,22 +226,22 @@ fn rotate(
         assert_eq!(response.status(), Status::Ok);
         let res_body = response.into_string().unwrap();
 
-        rotation_party1_second_message = serde_json::from_str(&res_body).unwrap();
+        rotation_party1_valid_first_message = serde_json::from_str(&res_body).unwrap();
 
-        if rotation_party1_second_message.is_valid {
+        if rotation_party1_valid_first_message.is_valid {
             break;
         }
     }
 
     let rotation2 = Rotation2::key_rotate_second_message(
-        &rotation_party1_second_message.coin_flip_party1_second_message.unwrap(),
+        &rotation_party1_valid_first_message.coin_flip_party1_second_message.unwrap(),
         &coin_flip_party2_first_message,
         &coin_flip_party1_first_message,
     );
 
     let rotation_party_two_first_message =
         party_two_master_key.rotate_first_message(
-            &rotation2, &rotation_party1_second_message.rotation_party1_prev_message.unwrap());
+            &rotation2, &rotation_party1_valid_first_message.rotation_party1_first_message.unwrap());
 
     assert!(rotation_party_two_first_message.is_ok());
 
@@ -252,7 +252,7 @@ fn rotate(
 
     /*************** START: THIRD MESSAGE ***************/
 
-    let body = serde_json::to_string(&coin_flip_party2_first_message).unwrap();
+    let body = serde_json::to_string(&rotation_party_two_first_message).unwrap();
 
     let response = client
         .post(format!("/ecdsa/rotate/{}/third", id))
