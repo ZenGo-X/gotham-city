@@ -35,8 +35,18 @@ impl KeyGen for PublicGotham {}
 impl Sign for PublicGotham {}
 
 #[inline(always)]
-fn idify(user_id: String, id: String, name: &dyn MPCStruct) -> String {
-    format!("{}_{}_{}", user_id, id, name.to_string())
+fn idify(key: &DbIndex, table_name: &dyn MPCStruct) -> String {
+    let user_id = key.customerId.clone().unwrap_or("NONE".to_string());
+    let id = key.id.clone().unwrap_or("NONE".to_string());
+
+    let abort_table_name = EcdsaStruct::Abort.to_string();
+
+    return if table_name.to_string() == abort_table_name {
+        format!("{}_{}", user_id, abort_table_name)
+    } else {
+        format!("{}_{}", id, table_name.to_string())
+    }
+
 }
 
 #[async_trait]
@@ -47,7 +57,7 @@ impl Db for PublicGotham {
         table_name: &dyn MPCStruct,
         value: &dyn Value,
     ) -> Result<(), String> {
-        let identifier = idify(key.clone().customerId, key.clone().id, table_name);
+        let identifier = idify(key, table_name);
         let v_string = serde_json::to_string(&value).unwrap();
         println!("Inserting into db ({})", identifier);
 
@@ -60,7 +70,7 @@ impl Db for PublicGotham {
         key: &DbIndex,
         table_name: &dyn MPCStruct,
     ) -> Result<Option<Box<dyn Value>>, String> {
-        let identifier = idify(key.clone().customerId, key.clone().id, table_name);
+        let identifier = idify(key, table_name);
         println!("Getting from db ({})", identifier);
         match self.rocksdb_client.get(identifier.clone()) {
             Ok(Some(vec)) => {
