@@ -4,10 +4,10 @@ use rocket::async_trait;
 use std::collections::HashMap;
 use std::string::String;
 use gotham_engine::common::{Db, DbIndex, DbValue, MPCStruct};
-use gotham_engine::server::EcdsaStruct;
+use gotham_engine::ecdsa::server::EcdsaStruct;
 
-use gotham_engine::server::keygen::KeyGen;
-use gotham_engine::server::sign::Sign;
+use gotham_engine::ecdsa::server::keygen::KeyGen;
+use gotham_engine::ecdsa::server::sign::Sign;
 
 
 pub struct PublicGotham {

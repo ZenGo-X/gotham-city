@@ -8,11 +8,11 @@ use server_lib::server;
 use std::collections::HashMap;
 use std::env;
 
-use gotham_engine::client::keygen::get_master_key;
-use gotham_engine::client::PrivateShare;
+use gotham_engine::ecdsa::client::keygen::get_master_key;
+use gotham_engine::ecdsa::client::PrivateShare;
 
-use gotham_engine::client::rotate::rotate_master_key;
-use gotham_engine::client::sign::sign;
+use gotham_engine::ecdsa::client::rotate::rotate_master_key;
+use gotham_engine::ecdsa::client::sign::sign;
 use gotham_engine::common::client_shim;
 use gotham_engine::common::client_shim::ClientShim;
 use two_party_ecdsa::curv::arithmetic::big_gmp::BigInt;

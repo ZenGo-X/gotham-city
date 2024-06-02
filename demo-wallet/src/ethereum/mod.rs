@@ -13,10 +13,10 @@ use ethers::prelude::transaction::eip712::Eip712;
 use ethers::prelude::*;
 use ethers::signers::Signer;
 use ethers::utils::{format_units, keccak256, parse_units};
-use gotham_engine::client::keygen::get_master_key;
-use gotham_engine::client::PrivateShare;
-use gotham_engine::client::rotate::rotate_master_key;
-use gotham_engine::client::sign::sign;
+use gotham_engine::ecdsa::client::keygen::get_master_key;
+use gotham_engine::ecdsa::client::PrivateShare;
+use gotham_engine::ecdsa::client::rotate::rotate_master_key;
+use gotham_engine::ecdsa::client::sign::sign;
 use gotham_engine::common::client_shim::{ClientShim};
 use gotham_engine::common::client_shim;
 
