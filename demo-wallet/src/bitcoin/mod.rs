@@ -34,10 +34,12 @@ use std::collections::HashMap;
 
 use std::process::exit;
 use std::str::FromStr;
-use gotham_engine::client::{client_shim, PrivateShare};
-use gotham_engine::client::client_shim::ClientShim;
+
 use gotham_engine::client::keygen::get_master_key;
+use gotham_engine::client::PrivateShare;
 use gotham_engine::client::sign::sign;
+use gotham_engine::common::client_shim;
+use gotham_engine::common::client_shim::ClientShim;
 use two_party_ecdsa::curv::arithmetic::traits::Converter;
 use two_party_ecdsa::kms::ecdsa::two_party::party2::Party2SignMessage;
 

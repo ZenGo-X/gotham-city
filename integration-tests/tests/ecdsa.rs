@@ -7,11 +7,14 @@ use secp256k1::{ecdsa::Signature, Message, SECP256K1};
 use server_lib::server;
 use std::collections::HashMap;
 use std::env;
-use gotham_engine::client::client_shim::ClientShim;
+
 use gotham_engine::client::keygen::get_master_key;
-use gotham_engine::client::{client_shim, PrivateShare};
+use gotham_engine::client::PrivateShare;
+
 use gotham_engine::client::rotate::rotate_master_key;
 use gotham_engine::client::sign::sign;
+use gotham_engine::common::client_shim;
+use gotham_engine::common::client_shim::ClientShim;
 use two_party_ecdsa::curv::arithmetic::big_gmp::BigInt;
 use two_party_ecdsa::curv::arithmetic::traits::Converter;
 use two_party_ecdsa::curv::elliptic::curves::traits::ECPoint;
@@ -31,7 +34,7 @@ fn integration_test_ecdsa_keygen() {
     let client = RocketClient::new(rocket);
 
     let client_shim =
-        ClientShim::new_with_client("http://localhost:8009".to_string(), None, client);
+        ClientShim::new_with_client("http://localhost:8009".to_string(), None, None, client);
     for _ in 0..10 {
         let ps: PrivateShare = get_master_key(&client_shim);
         let _ = ps.master_key.public.q.get_element();
@@ -52,7 +55,7 @@ fn integration_test_ecdsa_keygen_sign_rotate() {
     let client = RocketClient::new(rocket);
 
     let client_shim =
-        ClientShim::new_with_client("http://localhost:8008".to_string(), None, client);
+        ClientShim::new_with_client("http://localhost:8008".to_string(), None, None, client);
 
 
     let mut private_share: PrivateShare = get_master_key(&client_shim);
@@ -126,6 +129,7 @@ impl client_shim::Client for RocketClient {
         &self,
         _: &str,
         uri: &str,
+        _: Option<String>,
         _: Option<String>,
         body: T,
     ) -> Option<V> {

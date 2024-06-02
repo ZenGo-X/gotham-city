@@ -43,5 +43,5 @@ pub fn get_server(settings: &HashMap<String, String>) -> Rocket<Build> {
                 gotham_engine::server::routes::wrap_rotate_forth,
             ],
         )
-        .manage(Mutex::new(Box::new(x) as Box<dyn gotham_engine::server::traits::Db>))
+        .manage(Mutex::new(Box::new(x) as Box<dyn gotham_engine::common::Db>))
 }

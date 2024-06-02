@@ -13,11 +13,12 @@ use ethers::prelude::transaction::eip712::Eip712;
 use ethers::prelude::*;
 use ethers::signers::Signer;
 use ethers::utils::{format_units, keccak256, parse_units};
-use gotham_engine::client::client_shim::ClientShim;
 use gotham_engine::client::keygen::get_master_key;
-use gotham_engine::client::{client_shim, PrivateShare};
+use gotham_engine::client::PrivateShare;
 use gotham_engine::client::rotate::rotate_master_key;
 use gotham_engine::client::sign::sign;
+use gotham_engine::common::client_shim::{ClientShim};
+use gotham_engine::common::client_shim;
 
 use serde::{Deserialize, Serialize};
 use two_party_ecdsa::{BigInt, ECPoint};
@@ -395,13 +396,13 @@ pub fn create_new_address(file_path: String, hd_path: Vec<u32>) {
     println!("Address created: {:?}", address);
 }
 pub fn create_new_wallet(file_path: String, server_url: String, chain_id: u64) {
-    let client = ClientShim::new(server_url.clone(), None);
+    let client = ClientShim::new(server_url.clone(), None, None);
     let wallet = GothamWallet::new_wallet(&client, chain_id);
     wallet.save(&file_path);
 }
 
 pub fn rotate_wallet_key(file_path: String, server_url: String) {
-    let client = ClientShim::new(server_url.clone(), None);
+    let client = ClientShim::new(server_url.clone(), None, None);
     let mut wallet = GothamWallet::load(&file_path);
     wallet.rotate(&client);
     wallet.save(&file_path);

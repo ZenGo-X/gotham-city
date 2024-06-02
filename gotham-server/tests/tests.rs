@@ -11,7 +11,6 @@
 use crate::keygen::keygen;
 use crate::sign::{sign, SignVersion};
 use gotham_engine::db_get_required;
-use gotham_engine::server::traits::Db;
 use log::info;
 use rocket::http::{ContentType, Header, Status};
 use rocket::local::blocking::Client;

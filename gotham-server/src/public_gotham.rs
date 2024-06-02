@@ -3,13 +3,12 @@
 use rocket::async_trait;
 use std::collections::HashMap;
 use std::string::String;
-
-use two_party_ecdsa::typetags::Value;
+use gotham_engine::common::{Db, DbIndex, DbValue, MPCStruct};
+use gotham_engine::server::EcdsaStruct;
 
 use gotham_engine::server::keygen::KeyGen;
 use gotham_engine::server::sign::Sign;
-use gotham_engine::server::traits::*;
-use gotham_engine::server::types::*;
+
 
 pub struct PublicGotham {
     rocksdb_client: rocksdb::DB,
@@ -41,10 +40,10 @@ fn idify(key: &DbIndex, table_name: &dyn MPCStruct) -> String {
 
     let abort_table_name = EcdsaStruct::Abort.to_string();
 
-    return if table_name.to_string() == abort_table_name {
+    return if table_name.get_name() == abort_table_name {
         format!("{}_{}", user_id, abort_table_name)
     } else {
-        format!("{}_{}", id, table_name.to_string())
+        format!("{}_{}", id, table_name.get_name())
     }
 
 }
@@ -55,7 +54,7 @@ impl Db for PublicGotham {
         &self,
         key: &DbIndex,
         table_name: &dyn MPCStruct,
-        value: &dyn Value,
+        value: &dyn DbValue,
     ) -> Result<(), String> {
         let identifier = idify(key, table_name);
         let v_string = serde_json::to_string(&value).unwrap();
@@ -69,12 +68,12 @@ impl Db for PublicGotham {
         &self,
         key: &DbIndex,
         table_name: &dyn MPCStruct,
-    ) -> Result<Option<Box<dyn Value>>, String> {
+    ) -> Result<Option<Box<dyn DbValue>>, String> {
         let identifier = idify(key, table_name);
         println!("Getting from db ({})", identifier);
         match self.rocksdb_client.get(identifier.clone()) {
             Ok(Some(vec)) => {
-                let final_val: Box<dyn Value> = serde_json::from_str(
+                let final_val: Box<dyn DbValue> = serde_json::from_str(
                     String::from_utf8(vec)
                         .expect("Found invalid UTF-8")
                         .as_str()).expect("Invalid JSON");
