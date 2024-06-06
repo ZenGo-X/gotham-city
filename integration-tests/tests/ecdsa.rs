@@ -20,6 +20,9 @@ use two_party_ecdsa::curv::arithmetic::traits::Converter;
 use two_party_ecdsa::curv::elliptic::curves::traits::ECPoint;
 use two_party_ecdsa::curv::PK;
 use two_party_ecdsa::kms::ecdsa::two_party::MasterKey2;
+use crate::test_client::RocketClient;
+
+mod test_client;
 
 #[test]
 fn integration_test_ecdsa_keygen() {
@@ -29,6 +32,7 @@ fn integration_test_ecdsa_keygen() {
     ]);
 
     env::set_var("ELASTICACHE_URL", "127.0.0.1");
+
 
     let rocket = server::get_server(&settings);
     let client = RocketClient::new(rocket);
@@ -114,33 +118,4 @@ fn sign_and_verify(client_shim: &ClientShim<RocketClient>,
              signature.r.to_hex(),
              signature.s.to_hex(),
              signature.recid);
-}
-
-struct RocketClient(pub rocket::local::blocking::Client);
-
-impl RocketClient {
-    fn new<P: rocket::Phase>(rocket: Rocket<P>) -> Self {
-        Self(rocket::local::blocking::Client::untracked(rocket).unwrap())
-    }
-}
-
-impl client_shim::Client for RocketClient {
-    fn post<V: DeserializeOwned, T: Serialize>(
-        &self,
-        _: &str,
-        uri: &str,
-        _: Option<String>,
-        _: Option<String>,
-        body: T,
-    ) -> Option<V> {
-        let x_customer_header = Header::new("x-customer-id", "x-customer-id");
-        self.0
-            .post(["/", uri].concat())
-            .header(x_customer_header.clone())
-            .json(&body)
-            .dispatch()
-            .into_string()
-            .map(|s| serde_json::from_str(&s).ok())
-            .flatten()
-    }
 }

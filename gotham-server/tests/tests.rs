@@ -31,6 +31,7 @@ use crate::rotate::rotate;
 mod keygen;
 mod sign;
 mod rotate;
+mod musig2;
 
 #[test]
 fn unit_test_sign_hierarchical() {

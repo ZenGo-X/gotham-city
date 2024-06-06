@@ -33,6 +33,8 @@ impl KeyGen for PublicGotham {}
 
 impl Sign for PublicGotham {}
 
+impl gotham_engine::musig2::server::Commands for PublicGotham {}
+
 #[inline(always)]
 fn idify(key: &DbIndex, table_name: &dyn MPCStruct) -> String {
     let user_id = key.customerId.clone().unwrap_or("NONE".to_string());

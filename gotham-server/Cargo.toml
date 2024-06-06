@@ -25,6 +25,7 @@ failure.workspace = true
 jsonwebtoken.workspace = true
 hex.workspace = true
 two-party-ecdsa.workspace = true
+two-party-musig2-eddsa.workspace = true
 gotham-engine.workspace = true
 
 rocksdb = { version = "0.21.0" , optional = true}

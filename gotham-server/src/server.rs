@@ -41,6 +41,10 @@ pub fn get_server(settings: &HashMap<String, String>) -> Rocket<Build> {
                 gotham_engine::ecdsa::server::routes::wrap_rotate_second,
                 gotham_engine::ecdsa::server::routes::wrap_rotate_third,
                 gotham_engine::ecdsa::server::routes::wrap_rotate_forth,
+
+                gotham_engine::musig2::rocket_routes::wrap_musig2_keygen,
+                gotham_engine::musig2::rocket_routes::wrap_musig2_sign_first,
+                gotham_engine::musig2::rocket_routes::wrap_musig2_sign_second,
             ],
         )
         .manage(Mutex::new(Box::new(x) as Box<dyn gotham_engine::common::Db>))
