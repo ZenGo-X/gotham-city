@@ -73,11 +73,11 @@ impl GothamWallet {
     }
 
 
-    pub fn new_wallet<C: client_shim::Client>(
+    pub async fn new_wallet<C: client_shim::Client>(
         gotham_client_shim: &ClientShim<C>,
         chain_id: u64,
     ) -> Self {
-        let master_share = get_master_key(gotham_client_shim);
+        let master_share = get_master_key(gotham_client_shim).await;
 
         GothamWallet {
             private_share: master_share,
@@ -86,14 +86,14 @@ impl GothamWallet {
         }
     }
 
-    pub fn rotate<C: client_shim::Client>(
+    pub async fn rotate<C: client_shim::Client>(
         &mut self,
         gotham_client_shim: &ClientShim<C>,
     ) -> () {
         let new_master_share = rotate_master_key(
             gotham_client_shim,
             &self.private_share.master_key,
-            &self.private_share.id);
+            &self.private_share.id).await;
 
         self.private_share = new_master_share;
 
@@ -141,7 +141,7 @@ impl<'w, C: client_shim::Client> GothamSigner<C> {
 
 
 
-    pub fn sign_hash(&self, hash: H256) -> Result<Signature, GothamSignerError> {
+    pub async fn sign_hash(&self, hash: H256) -> Result<Signature, GothamSignerError> {
         let message: BigInt = BigInt::from(hash.as_ref());
 
         // let address = self.wallet.addresses.get(&get_hd_as_string(&self.hd)).unwrap();
@@ -160,7 +160,7 @@ impl<'w, C: client_shim::Client> GothamSigner<C> {
             derivation_path,
             &self.wallet.private_share.id,
         )
-        .unwrap();
+        .await.unwrap();
 
         let r_bytes = BigInt::to_vec(&signature.r);
         let s_bytes = BigInt::to_vec(&signature.s);
@@ -189,7 +189,7 @@ impl<'w, C: client_shim::Client + Sync + Send> Signer for GothamSigner<C> {
     ) -> Result<Signature, Self::Error> {
         let message = message.as_ref();
         let hash: H256 = ethers::utils::hash_message(message);
-        self.sign_hash(hash)
+        self.sign_hash(hash).await
     }
 
     async fn sign_transaction(&self, tx: &TypedTransaction) -> Result<Signature, Self::Error> {
@@ -209,7 +209,7 @@ impl<'w, C: client_shim::Client + Sync + Send> Signer for GothamSigner<C> {
 
         let sighash = tx_with_chain.sighash();
 
-        let mut signature = self.sign_hash(sighash)?;
+        let mut signature = self.sign_hash(sighash).await?;
 
         // Modify the v value of a signature to conform to eip155
         // signature.v = to_eip155_v(signature.v as u8, chain_id);
@@ -225,7 +225,7 @@ impl<'w, C: client_shim::Client + Sync + Send> Signer for GothamSigner<C> {
         let encoded = payload
             .encode_eip712()
             .map_err(|e| Self::Error::Eip712Error(e.to_string()))?;
-        self.sign_hash(H256::from(encoded))
+        self.sign_hash(H256::from(encoded)).await
     }
 
     fn address(&self) -> Address {
@@ -395,16 +395,16 @@ pub fn create_new_address(file_path: String, hd_path: Vec<u32>) {
     wallet.save(&file_path);
     println!("Address created: {:?}", address);
 }
-pub fn create_new_wallet(file_path: String, server_url: String, chain_id: u64) {
+pub async fn create_new_wallet(file_path: String, server_url: String, chain_id: u64) {
     let client = ClientShim::new(server_url.clone(), None, None);
-    let wallet = GothamWallet::new_wallet(&client, chain_id);
+    let wallet = GothamWallet::new_wallet(&client, chain_id).await;
     wallet.save(&file_path);
 }
 
-pub fn rotate_wallet_key(file_path: String, server_url: String) {
+pub async fn rotate_wallet_key(file_path: String, server_url: String) {
     let client = ClientShim::new(server_url.clone(), None, None);
     let mut wallet = GothamWallet::load(&file_path);
-    wallet.rotate(&client);
+    wallet.rotate(&client).await;
     wallet.save(&file_path);
 }
 

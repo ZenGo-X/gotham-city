@@ -174,7 +174,7 @@ pub async fn evm_commands(
                     .gotham_server_url
                     .expect("Missing 'gotham_server_url' in settings.toml"),
                 args.chain_id,
-            );
+            ).await;
         }
 
         EvmSubCommands::Rotate(args) => {
@@ -185,7 +185,7 @@ pub async fn evm_commands(
                 settings
                     .gotham_server_url
                     .expect("Missing 'gotham_server_url' in settings.toml")
-            );
+            ).await;
         }
         EvmSubCommands::Send(args) => {
             let details = TransactionDetails {

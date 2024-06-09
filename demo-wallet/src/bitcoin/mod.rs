@@ -124,9 +124,9 @@ pub struct BitcoinWallet {
 }
 
 impl BitcoinWallet {
-    pub fn new<C: client_shim::Client>(client_shim: &ClientShim<C>, net: &str) -> BitcoinWallet {
+    pub async fn new<C: client_shim::Client>(client_shim: &ClientShim<C>, net: &str) -> BitcoinWallet {
         let id = Uuid::new_v4().to_string();
-        let private_share = get_master_key(client_shim);
+        let private_share = get_master_key(client_shim).await;
         let last_derived_pos = 0;
         let addresses_derivation_map = HashMap::new();
 
@@ -264,7 +264,7 @@ impl BitcoinWallet {
         wallet
     }
 
-    pub fn send<C: client_shim::Client>(
+    pub async fn send<C: client_shim::Client>(
         &mut self,
         to_address: &String,
         amount_btc: f32,
@@ -352,7 +352,7 @@ impl BitcoinWallet {
                 vec![BigInt::from(0u32), BigInt::from(address_derivation.pos)],
                 &self.private_share.id,
             )
-            .unwrap();
+            .await.unwrap();
 
             let mut v = BigInt::to_vec(&signature.r);
             v.extend(BigInt::to_vec(&signature.s));

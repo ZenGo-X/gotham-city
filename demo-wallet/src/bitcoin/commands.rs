@@ -120,7 +120,7 @@ pub async fn bitcoin_commands(
 
             println!("Network: [{}], Creating wallet", &create_wallet.network);
 
-            let wallet = BitcoinWallet::new(&client_shim, &create_wallet.network.to_string());
+            let wallet = BitcoinWallet::new(&client_shim, &create_wallet.network.to_string()).await;
             wallet.save_to(&create_wallet.output.clone());
             println!(
                 "Network: [{}], Wallet saved to disk",
@@ -260,7 +260,7 @@ pub async fn bitcoin_commands(
                 send_struct.amount,
                 &client_shim,
                 &mut electrum,
-            );
+            ).await;
             wallet.save_to(&wallet_file);
             println!(
                 "Network: [{}], Sent {} BTC to address {}. Transaction ID: {}",
