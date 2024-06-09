@@ -396,13 +396,15 @@ pub fn create_new_address(file_path: String, hd_path: Vec<u32>) {
     println!("Address created: {:?}", address);
 }
 pub async fn create_new_wallet(file_path: String, server_url: String, chain_id: u64) {
-    let client = ClientShim::new(server_url.clone(), None, None);
+    let client = ClientShim::new(server_url.clone(), None, Some("x-customer-id".to_string()));
     let wallet = GothamWallet::new_wallet(&client, chain_id).await;
     wallet.save(&file_path);
+    println!("New wallet created in: {}", file_path);
+
 }
 
 pub async fn rotate_wallet_key(file_path: String, server_url: String) {
-    let client = ClientShim::new(server_url.clone(), None, None);
+    let client = ClientShim::new(server_url.clone(), None, Some("x-customer-id".to_string()));
     let mut wallet = GothamWallet::load(&file_path);
     wallet.rotate(&client).await;
     wallet.save(&file_path);
