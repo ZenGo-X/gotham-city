@@ -12,4 +12,5 @@ gotham-engine.workspace = true
 serde_json.workspace = true
 secp256k1.workspace = true
 rand.workspace = true
+tokio.workspace = true
 

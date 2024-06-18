@@ -24,6 +24,7 @@ uuid.workspace = true
 failure.workspace = true
 jsonwebtoken.workspace = true
 hex.workspace = true
+tokio.workspace = true
 two-party-ecdsa.workspace = true
 gotham-engine.workspace = true
 
@@ -34,7 +35,6 @@ redis = { version = "0.23.0", features = ["cluster"] }
 thiserror = "1.0"
 erased-serde = "0.3"
 async-trait = "0.1.73"
-tokio = { version = "1", features = ["full"] }
 
 [features]
 default = ["local"]

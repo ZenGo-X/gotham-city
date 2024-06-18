@@ -2,7 +2,7 @@ use rand::rngs::mock::StepRng;
 use rand::{Rng, thread_rng};
 use rocket::http::Header;
 use rocket::serde::{DeserializeOwned, Serialize};
-use rocket::{Config, Ignite, Rocket};
+use rocket::{Config, Ignite, Rocket, tokio};
 use secp256k1::{ecdsa::Signature, Message, SECP256K1};
 use server_lib::server;
 use std::collections::HashMap;
@@ -20,9 +20,12 @@ use two_party_ecdsa::curv::arithmetic::traits::Converter;
 use two_party_ecdsa::curv::elliptic::curves::traits::ECPoint;
 use two_party_ecdsa::curv::PK;
 use two_party_ecdsa::kms::ecdsa::two_party::MasterKey2;
+use crate::test_client::RocketClient;
 
-#[test]
-fn integration_test_ecdsa_keygen() {
+mod test_client;
+
+#[tokio::test]
+async fn integration_test_ecdsa_keygen() {
     let settings = HashMap::<String, String>::from([
         ("db".into(), "local".into()),
         ("db_name".into(), "IntegrationTestKeygen".into()),
@@ -30,19 +33,20 @@ fn integration_test_ecdsa_keygen() {
 
     env::set_var("ELASTICACHE_URL", "127.0.0.1");
 
+
     let rocket = server::get_server(&settings);
-    let client = RocketClient::new(rocket);
+    let client = RocketClient::new(rocket).await;
 
     let client_shim =
         ClientShim::new_with_client("http://localhost:8009".to_string(), None, None, client);
     for _ in 0..10 {
-        let ps: PrivateShare = get_master_key(&client_shim);
+        let ps: PrivateShare = get_master_key(&client_shim).await;
         let _ = ps.master_key.public.q.get_element();
     }
 }
 
-#[test]
-fn integration_test_ecdsa_keygen_sign_rotate() {
+#[tokio::test]
+async fn integration_test_ecdsa_keygen_sign_rotate() {
     let mut rng = StepRng::new(0, 1);
     let settings = HashMap::<String, String>::from([
         ("db".into(), "local".into()),
@@ -52,13 +56,13 @@ fn integration_test_ecdsa_keygen_sign_rotate() {
     env::set_var("ELASTICACHE_URL", "127.0.0.1");
 
     let rocket = server::get_server(&settings);
-    let client = RocketClient::new(rocket);
+    let client = RocketClient::new(rocket).await;
 
     let client_shim =
         ClientShim::new_with_client("http://localhost:8008".to_string(), None, None, client);
 
 
-    let mut private_share: PrivateShare = get_master_key(&client_shim);
+    let mut private_share: PrivateShare = get_master_key(&client_shim).await;
 
     let mut derivation_path = Vec::new();
 
@@ -72,13 +76,13 @@ fn integration_test_ecdsa_keygen_sign_rotate() {
                         &child_master_key,
                         &private_share.id,
                         &public_key,
-                        derivation_path.clone());
+                        derivation_path.clone()).await;
 
-        private_share = rotate_master_key(&client_shim, &private_share.master_key, private_share.id.as_str());
+        private_share = rotate_master_key(&client_shim, &private_share.master_key, private_share.id.as_str()).await;
     }
 }
 
-fn sign_and_verify(client_shim: &ClientShim<RocketClient>,
+async fn sign_and_verify(client_shim: &ClientShim<RocketClient>,
                    child_master_key: &MasterKey2,
                    id: &str,
                    pk: &PK,
@@ -95,8 +99,7 @@ fn sign_and_verify(client_shim: &ClientShim<RocketClient>,
         &child_master_key,
         derivation_path,
         &id,
-    )
-        .expect("ECDSA signature failed");
+    ).await.expect("ECDSA signature failed");
 
     let r = BigInt::to_vec(&signature.r);
     let s = BigInt::to_vec(&signature.s);
@@ -114,33 +117,4 @@ fn sign_and_verify(client_shim: &ClientShim<RocketClient>,
              signature.r.to_hex(),
              signature.s.to_hex(),
              signature.recid);
-}
-
-struct RocketClient(pub rocket::local::blocking::Client);
-
-impl RocketClient {
-    fn new<P: rocket::Phase>(rocket: Rocket<P>) -> Self {
-        Self(rocket::local::blocking::Client::untracked(rocket).unwrap())
-    }
-}
-
-impl client_shim::Client for RocketClient {
-    fn post<V: DeserializeOwned, T: Serialize>(
-        &self,
-        _: &str,
-        uri: &str,
-        _: Option<String>,
-        _: Option<String>,
-        body: T,
-    ) -> Option<V> {
-        let x_customer_header = Header::new("x-customer-id", "x-customer-id");
-        self.0
-            .post(["/", uri].concat())
-            .header(x_customer_header.clone())
-            .json(&body)
-            .dispatch()
-            .into_string()
-            .map(|s| serde_json::from_str(&s).ok())
-            .flatten()
-    }
 }
